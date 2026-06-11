@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌱 Natura&Eco - Pegada Ecológica</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Arial,sans-serif;background:linear-gradient(135deg,#1b5e20,#4caf50);min-height:100vh;padding:20px}
+.container{max-width:600px;margin:auto;background:white;border-radius:25px;box-shadow:0 20px 60px rgba(0,0,0,0.3);overflow:hidden}
+.header{background:linear-gradient(135deg,#2e7d32,#43a047);color:white;padding:30px;text-align:center}
+.progress-container{padding:20px 25px;background:#f5f5f5}
+.progress-bar{height:10px;background:#e0e0e0;border-radius:10px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#4caf50,#8bc34a);width:0%;transition:width .3s}
+.content{padding:30px}
+.btn{background:#2e7d32;color:white;border:none;padding:14px 24px;border-radius:12px;cursor:pointer;width:100%;margin-top:10px;font-weight:600}
+.btn:hover{background:#1b5e20;transform:translateY(-2px)}
+.btn-danger{background:#d32f2f}
+.btn-secondary{background:#757575}
+.input-field{width:100%;padding:14px;border:2px solid #e0e0e0;border-radius:12px;margin:10px 0}
+.option-btn{background:#f5f5f5;border:2px solid #e0e0e0;padding:15px;border-radius:12px;cursor:pointer;margin:8px 0;width:100%;text-align:left}
+.option-btn:hover{background:#e8f5e9;border-color:#4caf50}
+.badge{padding:5px 12px;border-radius:20px;font-size:.8em;font-weight:600}
+.badge-excelente{background:#c8e6c9;color:#2e7d32}
+.badge-otima{background:#dcedc8;color:#558b2f}
+.badge-boa{background:#fff9c4;color:#f9a825}
+.badge-regular{background:#ffe0b2;color:#ef6c00}
+.badge-ruim{background:#ffcdd2;color:#c62828}
+.delete-btn{background:#ff5252;color:white;border:none;padding:5px 12px;border-radius:8px;cursor:pointer;margin-left:10px}
+.ranking-item{display:flex;justify-content:space-between;align-items:center;padding:12px;margin:8px 0;background:#f9f9f9;border-radius:12px}
+.text-center{text-align:center}
+.text-muted{color:#999}
+.mt-20{margin-top:20px}
+.loading{opacity:0.7;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h1>🌱 Natura&Eco</h1><p>Descubra sua pegada ecológica 🌍</p></div>
+<div class="progress-container"><div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div></div>
+<div class="content" id="app"></div>
+</div>
+
+<script>
+// ⚠️ IMPORTANTE: COLE SUA URL DO GOOGLE APPS SCRIPT AQUI ⚠️
+// Substitua pela URL que você copiou no Passo 3
+const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/SEU_ID_AQUI/exec';
+
+let currentUser = "";
+let currentIndex = 0;
+let totalScore = 0;
+let ranking = [];
+
+// Carregar ranking do localStorage (ranking local para exibição rápida)
+function loadRanking() {
+  const saved = localStorage.getItem("naturaEcoRanking");
+  if (saved) ranking = JSON.parse(saved);
+  else ranking = [];
+}
+
+function saveRanking() {
+  localStorage.setItem("naturaEcoRanking", JSON.stringify(ranking));
+}
+
+// Perguntas do quiz
+const questions = [
+  { q: "⏰ Quanto tempo dura seu banho diário?", a: [{t:"Até 5 minutos (eco-friendly)",s:1},{t:"5 a 10 minutos",s:3},{t:"Mais de 10 minutos",s:5}] },
+  { q: "💡 Você apaga as luzes ao sair de um ambiente?", a: [{t:"Sempre! Economia é tudo",s:1},{t:"Às vezes",s:3},{t:"Nunca reparei nisso",s:5}] },
+  { q: "♻️ Você separa o lixo reciclável?", a: [{t:"Sempre, faço minha parte",s:1},{t:"Quando lembro",s:3},{t:"Não separo",s:5}] },
+  { q: "🚗 Como você se locomove no dia a dia?", a: [{t:"Transporte público/bicicleta",s:1},{t:"A pé (saudável e verde)",s:2},{t:"Carona com alguém",s:3},{t:"Carro sozinho",s:5}] },
+  { q: "🛍️ Você usa sacolas reutilizáveis no mercado?", a: [{t:"Sempre levo as minhas",s:1},{t:"Às vezes",s:3},{t:"Prefiro sacolinhas plásticas",s:5}] },
+  { q: "🥩 Com que frequência você come carne vermelha?", a: [{t:"Sou vegetariano/vegano",s:1},{t:"1-2 vezes por semana",s:3},{t:"Quase todos os dias",s:5}] },
+  { q: "💧 Você fecha a torneira enquanto escova os dentes?", a: [{t:"Sempre, água é vida",s:1},{t:"Às vezes",s:3},{t:"Deixo correndo",s:5}] },
+  { q: "🛒 Você procura produtos com embalagem sustentável?", a: [{t:"Sempre priorizo",s:1},{t:"Às vezes",s:3},{t:"Não me importo",s:5}] },
+  { q: "🔌 Você desliga aparelhos da tomada quando não usa?", a: [{t:"Sempre desligo tudo",s:1},{t:"Só alguns",s:3},{t:"Deixo em standby",s:5}] },
+  { q: "🗑️ O que você faz com pilhas/baterias usadas?", a: [{t:"Levo a pontos de coleta",s:1},{t:"Guardo em casa",s:3},{t:"Jogo no lixo comum",s:5}] },
+  { q: "🌡️ Como você usa o ar-condicionado?", a: [{t:"Não uso ou uso pouco",s:1},{t:"Uso em temperatura moderada",s:3},{t:"Fico sempre ligado",s:5}] },
+  { q: "👕 Você compra roupas de brechó ou reutiliza?", a: [{t:"Sempre busco reutilizar",s:1},{t:"Às vezes",s:3},{t:"Só roupa nova",s:5}] }
+];
+
+function updateProgress() {
+  const percent = (currentIndex / questions.length) * 100;
+  document.getElementById("progressFill").style.width = percent + "%";
+}
+
+function classifyFootprint(score) {
+  const maxScore = questions.length * 5;
+  const percentage = (score / maxScore) * 100;
+  
+  if (percentage <= 20) return { level: "Excelente", icon: "🌟", color: "#2e7d32", badge: "badge-excelente" };
+  if (percentage <= 40) return { level: "Ótima", icon: "⭐", color: "#558b2f", badge: "badge-otima" };
+  if (percentage <= 60) return { level: "Boa", icon: "👍", color: "#f9a825", badge: "badge-boa" };
+  if (percentage <= 80) return { level: "Regular", icon: "⚠️", color: "#ef6c00", badge: "badge-regular" };
+  return { level: "Ruim", icon: "🌍❗", color: "#c62828", badge: "badge-ruim" };
+}
+
+function showLogin() {
+  loadRanking();
+  document.getElementById("app").innerHTML = `
+    <div class="text-center">
+      <div style="font-size: 3em; margin-bottom: 10px;">🌍💚</div>
+      <h2>Bem-vindo ao EcoQuiz!</h2>
+      <p class="text-muted">Descubra como seus hábitos afetam o meio ambiente</p>
+      <input type="text" id="nome" class="input-field" placeholder="Digite seu nome" maxlength="30">
+      <button class="btn" onclick="startQuiz()">🌱 Iniciar Questionário</button>
+      <button class="btn btn-secondary" onclick="showRanking()">🏆 Ver Ranking</button>
+    </div>
+  `;
+}
+
+function startQuiz() {
+  const nome = document.getElementById("nome").value.trim();
+  if (!nome) return alert("Por favor, digite seu nome!");
+  currentUser = nome;
+  currentIndex = 0;
+  totalScore = 0;
+  updateProgress();
+  renderQuestion();
+}
+
+function renderQuestion() {
+  if (currentIndex < questions.length) {
+    const q = questions[currentIndex];
+    let optionsHtml = '<div class="options">';
+    q.a.forEach(opt => {
+      optionsHtml += `<button class="option-btn" onclick="answer(${opt.s})">${opt.t}</button>`;
+    });
+    optionsHtml += '</div>';
+    
+    document.getElementById("app").innerHTML = `
+      <div style="font-size: 1.2em; margin-bottom: 20px; font-weight: 600;">${q.q}</div>
+      ${optionsHtml}
+      <div class="text-center text-muted mt-20">Pergunta ${currentIndex + 1} de ${questions.length}</div>
+    `;
+  } else {
+    showResult();
+  }
+}
+
+function answer(score) {
+  totalScore += score;
+  currentIndex++;
+  updateProgress();
+  renderQuestion();
+}
+
+function showResult() {
+  const result = classifyFootprint(totalScore);
+  const maxScore = questions.length * 5;
+  
+  document.getElementById("app").innerHTML = `
+    <div class="text-center">
+      <div style="font-size: 4em">${result.icon}</div>
+      <h2 style="color: ${result.color}">${result.level}</h2>
+      <p><strong>Sua pontuação: ${totalScore} pontos</strong><br><small>(Quanto menor a pontuação, melhor para o planeta!)</small></p>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn" onclick="saveResultToSheet('${result.level}')">💾 Salvar no Ranking</button>
+        <button class="btn btn-secondary" onclick="showRanking()">📊 Ver Ranking</button>
+      </div>
+      <button class="btn btn-secondary mt-20" onclick="showLogin()">🔄 Nova Avaliação</button>
+    </div>
+  `;
+}
+
+// Função para salvar o resultado na planilha do Google
+async function saveResultToSheet(classificacao) {
+  const btnSalvar = event.target;
+  const textoOriginal = btnSalvar.innerText;
+  
+  // Mostrar loading
+  btnSalvar.innerText = "💾 Salvando...";
+  btnSalvar.disabled = true;
+  
+  try {
+    // Enviar dados para o Google Apps Script usando fetch() [citation:9]
+    const response = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        nome: currentUser,
+        pontuacao: totalScore,
+        classificacao: classificacao
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (result.status === 'success') {
+      // Também salvar no localStorage local para o ranking rápido
+      ranking.push({
+        id: Date.now(),
+        nome: currentUser,
+        pontuacao: totalScore,
+        classificacao: classificacao,
+        data: new Date().toLocaleDateString()
+      });
+      ranking.sort((a, b) => a.pontuacao - b.pontuacao);
+      saveRanking();
+      
+      alert(`✅ ${currentUser}, seu resultado foi salvo na planilha do Google!\n\nClassificação: ${classificacao}\nPontuação: ${totalScore} pontos`);
+      showRanking();
+    } else {
+      throw new Error(result.message || 'Erro desconhecido');
+    }
+  } catch (error) {
+    console.error('Erro ao salvar:', error);
+    alert(`❌ Erro ao salvar na planilha: ${error.message}\n\nVerifique se a URL do Google Apps Script está correta e se o script foi publicado corretamente.`);
+  } finally {
+    btnSalvar.innerText = textoOriginal;
+    btnSalvar.disabled = false;
+  }
+}
+
+function deleteUser(id) {
+  if (confirm("Excluir este usuário do ranking local?")) {
+    ranking = ranking.filter(u => u.id !== id);
+    saveRanking();
+    showRanking();
+  }
+}
+
+function deleteAllUsers() {
+  if (confirm("🚨 ATENÇÃO! Isso excluirá TODOS os usuários do ranking LOCAL.\n\nOs dados na planilha do Google não serão afetados. Continuar?")) {
+    ranking = [];
+    saveRanking();
+    showRanking();
+  }
+}
+
+function showRanking() {
+  loadRanking();
+  let html = `
+    <h2 class="text-center">🏆 Ranking de Sustentabilidade</h2>
+    <p class="text-center text-muted">↓ Menor pontuação = Melhor pegada ecológica ↓</p>
+    <div style="display: flex; gap: 10px;">
+      <button class="btn btn-danger" onclick="deleteAllUsers()">🗑️ Excluir Todos</button>
+      <button class="btn btn-secondary" onclick="showLogin()">↩️ Voltar</button>
+    </div>
+  `;
+  
+  if (ranking.length === 0) {
+    html += `<p class="text-center text-muted mt-20">Nenhum usuário cadastrado ainda. Faça o quiz e seja o primeiro!</p>`;
+  } else {
+    ranking.forEach((user, idx) => {
+      let medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}º`;
+      let badgeClass = classifyFootprint(user.pontuacao).badge;
+      
+      html += `
+        <div class="ranking-item">
+          <div>
+            <strong>${medal} ${user.nome}</strong><br>
+            <small>${user.pontuacao} pts - ${user.data}</small>
+          </div>
+          <div>
+            <span class="badge ${badgeClass}">${user.classificacao}</span>
+            <button class="delete-btn" onclick="deleteUser(${user.id})">🗑️</button>
+          </div>
+        </div>
+      `;
+    });
+  }
+  
+  html += `<button class="btn btn-secondary mt-20" onclick="showLogin()">🌱 Nova Avaliação</button>`;
+  document.getElementById("app").innerHTML = html;
+}
+
+// Iniciar aplicação
+showLogin();
+</script>
+</body>
+</html>
